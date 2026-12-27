@@ -6,7 +6,7 @@ A TypeScript CLI wrapping the GoDaddy REST API for managing domains and DNS reco
 
 ## Scope
 
-Primary use case: managing DNS records for Trigg Watson's domains (adding SPF/DKIM/DMARC for cold email sending domains, pointing domains to landing pages, etc.). Secondary: listing domains, checking availability.
+Primary use case: managing DNS records for a client's domains (adding SPF/DKIM/DMARC for cold email sending domains, pointing domains to landing pages, etc.). Secondary: listing domains, checking availability.
 
 ## Architecture
 
@@ -84,10 +84,10 @@ Standard JSON envelope per BEST_PRACTICES.md:
 ## Testing
 
 ```bash
-# After implementation, test with Trigg's credentials:
+# After implementation, test with the client's credentials:
 godaddy-cli domains list
-godaddy-cli dns list triggmagic.com
-godaddy-cli dns verify-email triggmagic.com
+godaddy-cli dns list example.com
+godaddy-cli dns verify-email example.com
 ```
 
 ## Rate Limits
