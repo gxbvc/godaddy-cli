@@ -14,27 +14,42 @@ Follow the TypeScript tool template from `~/tools/agent-toolkit/BEST_PRACTICES.m
 
 ```
 godaddy-cli/
-├── bin/godaddy-cli.js      # #!/usr/bin/env node → import "../dist/cli.js"
+├── bin/
+│   └── godaddy-cli.js    # #!/usr/bin/env node → import "../dist/cli.js"
 ├── src/
-│   ├── cli.ts              # Commander program definition
-│   ├── config.ts           # dotenv loading + env var validation
+│   ├── cli.ts             # Commander program definition
+│   ├── config.ts          # dotenv loading + env var validation
 │   └── commands/
-│       ├── domains.ts      # domains list, get, available
-│       └── dns.ts          # dns list, get, add, replace, delete, verify-email
-├── package.json            # "type": "module", bin field, build/dev scripts
-├── tsconfig.json           # ES2022, Node16 module resolution, strict
-├── .env.example            # GODADDY_API_KEY=, GODADDY_API_SECRET=
-├── .gitignore              # .env, node_modules/, dist/
-├── AGENTS.md               # LLM-facing terse command reference
-├── README.md               # Human-facing docs
-└── plans/                  # This directory
+│       ├── domains.ts     # domains list, get, available
+│       └── dns.ts         # dns list, get, add, replace, delete, verify-email
+├── package.json           # "type": "module", bin field
+├── tsconfig.json          # ES2022, Node16 module resolution, strict
+├── .env.example
+├── .gitignore             # .env, node_modules/, dist/
+├── AGENTS.md
+├── README.md
+└── plans/
 ```
 
-Global access via `npm link` (adds `godaddy-cli` to PATH automatically).
+Global access via `npm link` which creates the `godaddy-cli` command from `package.json` bin field.
 
-## API Endpoints to Implement
+## Authentication
 
-All endpoints use `Authorization: sso-key {KEY}:{SECRET}` header.
+Simple API key auth — every request includes:
+```
+Authorization: sso-key {GODADDY_API_KEY}:{GODADDY_API_SECRET}
+```
+
+No OAuth, no token refresh. Simplest possible auth.
+
+## Environment Variables
+
+```env
+GODADDY_API_KEY=
+GODADDY_API_SECRET=
+```
+
+## Commands to Implement
 
 ### Domains
 
@@ -70,29 +85,60 @@ Standard JSON envelope per BEST_PRACTICES.md:
 {"ok": false, "error": "Domain not found", "code": "NOT_FOUND"}
 ```
 
+`--pretty` flag for human-readable tables.
+
+## Dependencies
+
+```json
+{
+  "dependencies": {
+    "commander": "^14.0.0",
+    "dotenv": "^17.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.0"
+  }
+}
+```
+
+No SDK needed — the GoDaddy API is simple REST. Use native `fetch` (Node 18+).
+
 ## Implementation Steps
 
-1. **Scaffold files**: Create `package.json`, `tsconfig.json`, `bin/godaddy-cli.js`, `src/cli.ts`, `src/config.ts`, `.env.example`, `.gitignore`
-2. **HTTP helpers**: Shared `apiFetch` function with auth header in `src/config.ts`
-3. **Implement domain commands**: `src/commands/domains.ts` — `list`, `get`, `available`
-4. **Implement DNS commands**: `src/commands/dns.ts` — `list`, `get`, `add`, `replace`, `delete`
-5. **Implement convenience**: `dns verify-email` in `src/commands/dns.ts`
-6. **Write AGENTS.md and README.md**
-7. **Build and link**: `npm install && npm run build && npm link`
-8. **Register**: Add to `~/tools/sync.sh` and `~/tools/AGENTS.md`
+1. **Scaffold project**: `package.json`, `tsconfig.json`, `.env.example`, `.gitignore`, `bin/godaddy-cli.js`
+2. **Implement `config.ts`**: Load and validate `GODADDY_API_KEY` and `GODADDY_API_SECRET`
+3. **Implement HTTP helper**: `apiRequest(method, path, body?)` with auth header and JSON envelope
+4. **Implement `domains` commands**: list, get, available
+5. **Implement `dns` commands**: list, get, add, replace, delete
+6. **Implement `dns verify-email`**: Check SPF/DKIM/DMARC records
+7. **Write AGENTS.md and README.md**
+8. **Build, npm link, test**
+9. **Register**: Add to `~/tools/sync.sh` and `~/tools/AGENTS.md`
 
 ## Testing
 
 ```bash
 # After implementation, test with the client's credentials:
-godaddy-cli domains list
-godaddy-cli dns list example.com
-godaddy-cli dns verify-email example.com
+cd ~/projects/acme
+
+# List domains
+bin/godaddy-cli domains list
+
+# List DNS for example.com
+bin/godaddy-cli dns list example.com
+
+# Check email DNS setup
+bin/godaddy-cli dns verify-email example.com
 ```
 
-## Rate Limits
+## Key Considerations
 
-GoDaddy API: 60 requests/minute. No pagination needed for domains (most accounts have <100). DNS record lists are not paginated.
+- **Rate limits**: 60 requests/minute. Not an issue for CLI use.
+- **No pagination**: Domain lists and DNS record lists are not paginated.
+- **TTL**: DNS add/replace commands should accept an optional `--ttl` flag (default 600).
+- **Production vs OTE**: Use `api.godaddy.com` for production (not `api.ote-godaddy.com`).
 
 ## Reference
 
